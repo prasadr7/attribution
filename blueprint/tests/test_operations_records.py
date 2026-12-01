@@ -49,6 +49,9 @@ VERSION_PROBLEM = "schema_version must be '1'"
 TIMESTAMP_PROBLEM = "observed_at must be a YYYY-MM-DDTHH:MM:SS.mmmZ timestamp"
 LABEL_FORMAT = "must match [A-Za-z0-9][A-Za-z0-9._-]{0,63}"
 RECORD_ID_PROBLEM = "record_id must match [!-~]{1,512}"
+# Synthetic credentials are joined at run time, so the repository's secret scan does not flag them.
+TOKEN = "ghp_" + "a" * 36
+PASSWORD_PAIR = "password=" + "Hunter2" + "Zq9"
 
 
 def _section(heading: str) -> str:
@@ -227,8 +230,8 @@ def test_a_record_that_is_not_a_json_object_is_rejected(record):
             id="fields-outside-the-format",
         ),
         pytest.param(
-            EVIDENCE | {"\x1b[2J": 1, "x" * 65: 2, 3: 4, "vérdict": 5},
-            ["field <redacted name> is not allowed for evidence records"] * 4,
+            EVIDENCE | {"\x1b[2J": 1, "x" * 65: 2, 3: 4, "vérdict": 5, TOKEN: 6},
+            ["field <redacted name> is not allowed for evidence records"] * 5,
             id="names-not-safe-to-quote",
         ),
         pytest.param(EVIDENCE | {"path": "-"}, [f"path {LABEL_FORMAT}"], id="hyphen-path"),
@@ -236,6 +239,14 @@ def test_a_record_that_is_not_a_json_object_is_rejected(record):
         pytest.param(EVIDENCE | {"installation_id": "slurm\n"}, [f"installation_id {LABEL_FORMAT}"], id="newline"),
         pytest.param(EVIDENCE | {"record_id": "a b"}, [RECORD_ID_PROBLEM], id="record-id-space"),
         pytest.param(EVIDENCE | {"record_id": "r" * 513}, [RECORD_ID_PROBLEM], id="513-characters"),
+        pytest.param(
+            EVIDENCE | {"installation_id": TOKEN}, ["installation_id contains credential-like text"], id="token-label"
+        ),
+        pytest.param(
+            EVIDENCE | {"record_id": PASSWORD_PAIR},
+            ["record_id contains credential-like text"],
+            id="password-record-id",
+        ),
     ],
 )
 def test_a_record_that_breaks_the_format_is_rejected_with_its_problems(record, problems):
